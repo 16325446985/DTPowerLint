@@ -71,3 +71,42 @@ test "duplicate paths and self loop" {
   assert_eq(result.cycle_members, ["/a"])
   assert_eq(result.blocked, [])
 }
+
+///|
+test "long chain and isolated SCC use iterative traversal" {
+  let nodes : Array[@dtpowerlint.SupplyNode] = []
+  let edges : Array[@dtpowerlint.SupplyEdge] = []
+  for i in 0..<1200 {
+    nodes.push({ path: "/n\{i}", enabled: i != 0, })
+    if i > 0 {
+      edges.push({
+        provider: "/n\{i-1}",
+        consumer: "/n\{i}",
+        property: "vin-supply",
+      })
+    }
+  }
+  for p in ["/loop-a", "/loop-b", "/blocked"] {
+    nodes.push({ path: p, enabled: true, })
+  }
+  edges.push({
+    provider: "/loop-a",
+    consumer: "/loop-b",
+    property: "vin-supply",
+  })
+  edges.push({
+    provider: "/loop-b",
+    consumer: "/loop-a",
+    property: "vin-supply",
+  })
+  edges.push({
+    provider: "/loop-b",
+    consumer: "/blocked",
+    property: "vcc-supply",
+  })
+  let result = @dtpowerlint.analyze(nodes, edges)
+  assert_eq(result.layers.length(), 1200)
+  assert_eq(result.disabled_impact.length(), 1199)
+  assert_eq(result.cycle_members, ["/loop-a", "/loop-b"])
+  assert_eq(result.blocked, ["/blocked"])
+}

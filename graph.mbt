@@ -30,22 +30,7 @@ pub(all) struct GraphReport {
 ///|
 /// Transitive downstream impact, including the seed. Works in cyclic graphs.
 pub fn downstream(edges : Array[SupplyEdge], seed : String) -> Array[String] {
-  let visited : Map[String, Bool] = Map([])
-  let queue : Array[String] = [seed]
-  visited[seed] = true
-  let mut pos = 0
-  while pos < queue.length() {
-    let current = queue[pos]
-    pos += 1
-    for edge in edges {
-      if edge.provider == current && !visited.contains(edge.consumer) {
-        visited[edge.consumer] = true
-        queue.push(edge.consumer)
-      }
-    }
-  }
-  queue.sort()
-  queue
+  traverse(index_edges(edges), [seed])
 }
 
 ///|
@@ -73,6 +58,7 @@ pub fn analyze(
   paths.sort()
   duplicates.sort()
   let valid : Array[SupplyEdge] = []
+  let unique : Map[(String, String, String), Bool] = Map([])
   let missing : Array[SupplyEdge] = []
   let indegree : Map[String, Int32] = Map([])
   for p in paths {
@@ -81,7 +67,9 @@ pub fn analyze(
   for edge in edges {
     if known.contains(edge.provider) && known.contains(edge.consumer) {
       // Repeated identical edges do not change the graph.
-      if !valid.contains(edge) {
+      let key = (edge.provider, edge.consumer, edge.property)
+      if !unique.contains(key) {
+        unique[key] = true
         valid.push(edge)
         indegree[edge.consumer] = indegree[edge.consumer] + 1
       }
@@ -90,65 +78,36 @@ pub fn analyze(
     }
   }
   missing.sort_by(compare_edges)
+  let out = index_edges(valid)
   let layers : Array[Array[String]] = []
   let settled : Map[String, Bool] = Map([])
-  let mut scanning = true
-  while scanning {
-    let layer : Array[String] = []
-    for p in paths {
-      if !settled.contains(p) && indegree[p] == 0 {
-        layer.push(p)
-      }
-    }
-    if layer.length() == 0 {
-      scanning = false
-    } else {
-      layers.push(layer)
-      for p in layer {
-        settled[p] = true
-        for edge in valid {
-          if edge.provider == p {
-            indegree[edge.consumer] = indegree[edge.consumer] - 1
+  let mut frontier = paths.filter(fn(p) { indegree[p] == 0 })
+  while !frontier.is_empty() {
+    layers.push(frontier)
+    let next : Array[String] = []
+    for p in frontier {
+      settled[p] = true
+      match out.get(p) {
+        Some(xs) =>
+          for n in xs {
+            indegree[n] = indegree[n] - 1
+            if indegree[n] == 0 {
+              next.push(n)
+            }
           }
-        }
+        None => ()
       }
     }
+    next.sort()
+    frontier = next
   }
-  let cycle_members : Array[String] = []
-  let blocked : Array[String] = []
-  // Only unresolved nodes need a cycle membership query. Self-loops included.
-  for p in paths {
-    if !settled.contains(p) {
-      let mut is_cycle = false
-      for edge in valid {
-        if edge.provider == p && downstream(valid, edge.consumer).contains(p) {
-          is_cycle = true
-          break
-        }
-      }
-      if is_cycle {
-        cycle_members.push(p)
-      } else {
-        blocked.push(p)
-      }
-    }
-  }
-  let impacted : Map[String, Bool] = Map([])
-  for p in paths {
-    if !known[p] {
-      for q in downstream(valid, p) {
-        if known[q] {
-          impacted[q] = true
-        }
-      }
-    }
-  }
-  let disabled_impact : Array[String] = []
-  for p in paths {
-    if impacted.contains(p) {
-      disabled_impact.push(p)
-    }
-  }
+  let cycles = cycle_set(paths, valid, out)
+  let cycle_members = paths.filter(fn(p) { cycles.contains(p) })
+  let blocked = paths.filter(fn(p) {
+    !settled.contains(p) && !cycles.contains(p)
+  })
+  let seeds = paths.filter(fn(p) { !known[p] })
+  let disabled_impact = traverse(out, seeds).filter(fn(p) { known[p] })
   {
     layers,
     cycle_members,
