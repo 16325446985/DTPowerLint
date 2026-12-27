@@ -1,0 +1,13 @@
+DTPowerLint
+
+This initial prototype was developed with AI assistance and publicly released
+with the project owner's authorization. No prior corporate source code, private
+hardware configuration, or customer data is included. Fixtures are synthetic.
+
+DTPowerLint depends on xlyyyyyy112/moon-fdt version 0.1.0, published under the
+Apache License 2.0. Its original notices and licensing terms apply to that
+dependency. Its source is not vendored here:
+https://github.com/xlyyyyyy112/moon-fdt
+
+Linux Devicetree binding documents are linked as technical references, not
+redistributed. The project does not copy those documents into this repository.

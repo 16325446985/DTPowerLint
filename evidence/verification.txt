@@ -1,0 +1,19 @@
+moon 0.1.20261218 (6ec65ea 2026-12-18)
+Total tests: 7, passed: 7, failed: 0.
+Total tests: 7, passed: 7, failed: 0.
+Artifacts:
+  local/dtpowerlint/cmd/main  js  _build/js/debug/build/cmd/main/main.js
+Supply edges:
+  /source -> /regulator (vin-supply)
+  /regulator -> /example-load (vdd-supply)
+Dependency layers (not physical sequencing):
+  Layer 0
+    /source
+  Layer 1
+    /regulator
+  Layer 2
+    /example-load
+DISABLED-UPSTREAM /regulator
+DISABLED-UPSTREAM /example-load
+CLI disabled dependency smoke: PASS
+CLI invalid DTB smoke: PASS

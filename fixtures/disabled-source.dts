@@ -1,0 +1,22 @@
+/dts-v1/;
+/ {
+    source {
+        compatible = "regulator-fixed";
+        phandle = <1>;
+        regulator-name = "source";
+        regulator-min-microvolt = <5000000>;
+        regulator-max-microvolt = <5000000>;
+        status = "disabled";
+    };
+    regulator {
+        compatible = "regulator-fixed";
+        phandle = <2>;
+        regulator-name = "regulator";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        vin-supply = <1>;
+    };
+    example-load {
+        vdd-supply = <2>;
+    };
+};

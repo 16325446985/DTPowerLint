@@ -1,0 +1,10 @@
+.toolchain/
+.mooncakes/
+_build/
+target/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
