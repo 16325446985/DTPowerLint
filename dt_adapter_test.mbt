@@ -126,3 +126,19 @@ test "malformed local properties preserve other diagnostics" {
   )
   assert_eq(r.graph.disabled_impact, ["/load"])
 }
+
+///|
+test "standalone rails are visible without device supply consumers" {
+  let tree = @fdt.Tree::new()
+  let standalone = @fdt.Node::new("rail")
+  standalone.set("regulator-name", b"example\x00")
+  standalone.set("status", b"disabled\x00")
+  tree.root().add(standalone)
+  let ordinary = @fdt.Node::new("unrelated")
+  tree.root().add(ordinary)
+  let r = @dtpowerlint.analyze_tree(tree)
+  assert_eq(r.nodes, [{ path: "/rail", enabled: false, }])
+  assert_eq(r.graph.layers, [["/rail"]])
+  assert_eq(r.graph.disabled_impact, [])
+  assert_eq(r.edges, [])
+}

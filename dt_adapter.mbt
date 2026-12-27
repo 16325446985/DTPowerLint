@@ -10,6 +10,7 @@ pub(all) struct Finding {
 #derive(Eq, Debug)
 pub(all) struct DeviceReport {
   graph : GraphReport
+  nodes : Array[SupplyNode]
   edges : Array[SupplyEdge]
   findings : Array[Finding]
 }
@@ -86,6 +87,7 @@ fn walk(
   path : String,
   parent_enabled : Bool,
   known : Map[String, Bool],
+  standalone : Map[String, Bool],
   supplies : Array[(String, String, Bytes)],
   findings : Array[Finding],
 ) -> Unit raise @fdt.FdtError {
@@ -97,6 +99,9 @@ fn walk(
     }
   }
   known[path] = enabled
+  if n.property("regulator-name") is Some(_) {
+    standalone[path] = true
+  }
   for p in n.property_names() {
     if p.has_suffix("-supply") {
       match n.property(p) {
@@ -118,6 +123,7 @@ fn walk(
           if c.contains("regulator-fixed") ||
             c.contains("regulator-fixed-clock") ||
             c.contains("regulator-fixed-domain") {
+            standalone[path] = true
             let min = voltage_cell(n, path, "regulator-min-microvolt", findings)
             let max = voltage_cell(n, path, "regulator-max-microvolt", findings)
             match (min, max) {
@@ -150,7 +156,9 @@ fn walk(
           } else {
             path + "/" + name
           }
-          walk(child, child_path, enabled, known, supplies, findings)
+          walk(
+            child, child_path, enabled, known, standalone, supplies, findings,
+          )
         }
         None => ()
       }
@@ -165,10 +173,10 @@ pub fn analyze_tree(t : @fdt.Tree) -> DeviceReport raise @fdt.FdtError {
   let known : Map[String, Bool] = Map([])
   let props : Array[(String, String, Bytes)] = []
   let findings : Array[Finding] = []
-  walk(t.root(), "/", true, known, props, findings)
+  let relevant : Map[String, Bool] = Map([])
+  walk(t.root(), "/", true, known, relevant, props, findings)
   let handles = t.phandles()
   let edges : Array[SupplyEdge] = []
-  let relevant : Map[String, Bool] = Map([])
   for item in props {
     let (consumer, p, raw) = item
     relevant[consumer] = true
@@ -205,9 +213,10 @@ pub fn analyze_tree(t : @fdt.Tree) -> DeviceReport raise @fdt.FdtError {
   for path, _ in relevant {
     nodes.push({ path, enabled: known[path], })
   }
+  nodes.sort_by(fn(a, b) { a.path.compare(b.path) })
   edges.sort_by(compare_edges)
   findings.sort_by(compare_findings)
-  { graph: analyze(nodes, edges), edges, findings, }
+  { graph: analyze(nodes, edges), nodes, edges, findings, }
 }
 
 ///|
