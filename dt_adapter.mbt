@@ -142,6 +142,8 @@ pub fn analyze_tree(t : @fdt.Tree) -> DeviceReport raise @fdt.FdtError {
   for path, _ in relevant {
     nodes.push({ path, enabled: known[path], })
   }
+  edges.sort_by(compare_edges)
+  findings.sort_by(compare_findings)
   { graph: analyze(nodes, edges), edges, findings, }
 }
 
@@ -183,6 +185,8 @@ pub fn compare_power(
   let newly_cycle_blocked = after.graph.blocked.filter(fn(p) {
     !before.graph.blocked.contains(p)
   })
+  added_edges.sort_by(compare_edges)
+  removed_edges.sort_by(compare_edges)
   {
     added_edges,
     removed_edges,

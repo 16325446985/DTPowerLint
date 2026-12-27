@@ -89,6 +89,7 @@ pub fn analyze(
       missing.push(edge)
     }
   }
+  missing.sort_by(compare_edges)
   let layers : Array[Array[String]] = []
   let settled : Map[String, Bool] = Map([])
   let mut scanning = true

@@ -73,3 +73,23 @@ test "power change blast radius under phandle renumber" {
   assert_eq(change.removed_edges, [])
   assert_eq(change.newly_disabled_impacts, ["/load"])
 }
+
+///|
+test "declaration order does not change report" {
+  let a = @fdt.Tree::new()
+  let b = @fdt.Tree::new()
+  let src = @fdt.Node::new("source")
+  src.set("phandle", b"\x00\x00\x00\x01")
+  let c = @fdt.Node::new("a")
+  c.set("z-supply", b"\x00\x00\x00\x01")
+  c.set("a-supply", b"\x00\x00\x00\x01")
+  let d = @fdt.Node::new("b")
+  d.set("x-supply", b"\x00\x00\x00\x09")
+  a.root().add(src)
+  a.root().add(c)
+  a.root().add(d)
+  b.root().add(d)
+  b.root().add(c)
+  b.root().add(src)
+  assert_eq(@dtpowerlint.analyze_tree(a), @dtpowerlint.analyze_tree(b))
+}
