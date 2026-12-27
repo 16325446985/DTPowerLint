@@ -1,0 +1,9 @@
+moon 0.1.20261218 (6ec65ea 2026-12-18)
+Finished. moon: no work to do
+Finished. moon: no work to do
+Total tests: 14, passed: 14, failed: 0.
+Total tests: 14, passed: 14, failed: 0.
+Finished. moon: no work to do
+Artifacts:
+  local/dtpowerlint/cmd/main  js  _build/js/debug/build/cmd/main/main.js
+CLI integration PASS: 4 actual DTB fixtures; forward/reverse/no-op diff; DOT; malformed/oversized/directory/missing inputs; flags

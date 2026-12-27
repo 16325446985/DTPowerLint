@@ -8,3 +8,5 @@ target/
 *.key
 *.pfx
 *.p12
+
+**/pkg.generated.mbti
