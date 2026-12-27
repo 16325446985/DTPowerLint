@@ -39,12 +39,13 @@ extern "js" fn print_error(message : String) -> Unit =
 fn main {
   let args = @env.args()
   let json = args.length() == 4 && args[2] == "--json"
-  if args.length() != 3 && !json {
-    print_error("Usage: dtpowerlint [--json] INPUT.dtb")
+  let dot = args.length() == 4 && args[2] == "--dot"
+  if args.length() != 3 && !json && !dot {
+    print_error("Usage: dtpowerlint [--json|--dot] INPUT.dtb")
     set_exit(2)
     return
   }
-  let input = load_input(if json { args[3] } else { args[2] })
+  let input = load_input(if json || dot { args[3] } else { args[2] })
   let error = input_error(input)
   if error != "" {
     print_error("Input error: " + error)
@@ -60,6 +61,13 @@ fn main {
   }
   if json {
     println(report.to_json().stringify())
+    if report.has_issues() {
+      set_exit(1)
+    }
+    return
+  }
+  if dot {
+    println(report.to_dot())
     if report.has_issues() {
       set_exit(1)
     }

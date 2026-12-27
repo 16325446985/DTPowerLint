@@ -166,3 +166,24 @@ test "machine report schema and status" {
   assert_true(Json::equal(r.to_json(), expected))
   assert_false(r.has_issues())
 }
+
+///|
+test "DOT escaping and diagnostic styles" {
+  let nodes : Array[@dtpowerlint.SupplyNode] = [
+    { path: "/source", enabled: false, },
+    { path: "/load", enabled: true, },
+  ]
+  let edges : Array[@dtpowerlint.SupplyEdge] = [
+    { provider: "/source", consumer: "/load", property: "vdd\"-supply", },
+  ]
+  let r : @dtpowerlint.DeviceReport = {
+    graph: @dtpowerlint.analyze(nodes, edges),
+    nodes,
+    edges,
+    findings: [],
+  }
+  let dot = r.to_dot()
+  assert_true(dot.contains("\"/source\" [style=dashed, color=gray]"))
+  assert_true(dot.contains("\"/load\" [color=orange, style=bold]"))
+  assert_true(dot.contains("label=\"vdd\\\"-supply\""))
+}
