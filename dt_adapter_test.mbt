@@ -142,3 +142,27 @@ test "standalone rails are visible without device supply consumers" {
   assert_eq(r.graph.disabled_impact, [])
   assert_eq(r.edges, [])
 }
+
+///|
+test "machine report schema and status" {
+  let t = @fdt.Tree::new()
+  let r = @dtpowerlint.analyze_tree(t)
+  let expected : Json = {
+    "schema_version": Json::number(1.0),
+    "kind": Json::string("power-report"),
+    "has_issues": Json::boolean(false),
+    "nodes": Json::array([]),
+    "edges": Json::array([]),
+    "findings": Json::array([]),
+    "graph": {
+      "layers": Json::array([]),
+      "cycle_members": Json::array([]),
+      "cycle_blocked": Json::array([]),
+      "disabled_impact": Json::array([]),
+      "missing_endpoints": Json::array([]),
+      "duplicate_paths": Json::array([]),
+    },
+  }
+  assert_true(Json::equal(r.to_json(), expected))
+  assert_false(r.has_issues())
+}
