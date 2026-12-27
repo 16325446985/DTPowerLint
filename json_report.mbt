@@ -56,3 +56,47 @@ pub fn DeviceReport::to_json(self : DeviceReport) -> Json {
     },
   }
 }
+
+///|
+fn finding_json(f : Finding) -> Json {
+  {
+    "path": Json::string(f.path),
+    "property": Json::string(f.property),
+    "code": Json::string(f.code),
+  }
+}
+
+///|
+fn node_json(n : SupplyNode) -> Json {
+  { "path": Json::string(n.path), "enabled": Json::boolean(n.enabled) }
+}
+
+///|
+/// Structural changes are reported, not all treated as regressions.
+pub fn PowerChange::has_regressions(self : PowerChange) -> Bool {
+  !self.newly_disabled_impacts.is_empty() ||
+  !self.newly_cyclic_nodes.is_empty() ||
+  !self.newly_cycle_blocked.is_empty() ||
+  !self.added_findings.is_empty()
+}
+
+///|
+/// Versioned machine-readable semantic diff.
+pub fn PowerChange::to_json(self : PowerChange) -> Json {
+  {
+    "schema_version": Json::number(1.0),
+    "kind": Json::string("power-diff"),
+    "has_regressions": Json::boolean(self.has_regressions()),
+    "added_edges": Json::array(self.added_edges.map(edge_json)),
+    "removed_edges": Json::array(self.removed_edges.map(edge_json)),
+    "newly_disabled_impacts": string_array(self.newly_disabled_impacts),
+    "recovered_impacts": string_array(self.recovered_impacts),
+    "newly_cyclic_nodes": string_array(self.newly_cyclic_nodes),
+    "newly_cycle_blocked": string_array(self.newly_cycle_blocked),
+    "added_findings": Json::array(self.added_findings.map(finding_json)),
+    "resolved_findings": Json::array(self.resolved_findings.map(finding_json)),
+    "added_nodes": Json::array(self.added_nodes.map(node_json)),
+    "removed_nodes": Json::array(self.removed_nodes.map(node_json)),
+    "status_changes": Json::array(self.status_changes.map(node_json)),
+  }
+}

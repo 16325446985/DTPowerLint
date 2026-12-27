@@ -187,3 +187,25 @@ test "DOT escaping and diagnostic styles" {
   assert_true(dot.contains("\"/load\" [color=orange, style=bold]"))
   assert_true(dot.contains("label=\"vdd\\\"-supply\""))
 }
+
+///|
+test "semantic diff distinguishes risk from topology change and recovery" {
+  let t = @fdt.Tree::new()
+  let source = @fdt.Node::new("source")
+  source.set("phandle", b"\x00\x00\x00\x01")
+  t.root().add(source)
+  let load = @fdt.Node::new("load")
+  load.set("vdd-supply", b"\x00\x00\x00\x01")
+  t.root().add(load)
+  let before = @dtpowerlint.analyze_tree(t)
+  source.set("status", b"disabled\x00")
+  let after = @dtpowerlint.analyze_tree(t)
+  let forward = @dtpowerlint.compare_power(before, after)
+  assert_true(forward.has_regressions())
+  assert_eq(forward.status_changes, [{ path: "/source", enabled: false, }])
+  let reverse = @dtpowerlint.compare_power(after, before)
+  assert_false(reverse.has_regressions())
+  assert_eq(reverse.recovered_impacts, ["/load"])
+  let same = @dtpowerlint.compare_power(after, after)
+  assert_false(same.has_regressions())
+}

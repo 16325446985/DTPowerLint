@@ -234,6 +234,11 @@ pub(all) struct PowerChange {
   recovered_impacts : Array[String]
   newly_cyclic_nodes : Array[String]
   newly_cycle_blocked : Array[String]
+  added_findings : Array[Finding]
+  resolved_findings : Array[Finding]
+  added_nodes : Array[SupplyNode]
+  removed_nodes : Array[SupplyNode]
+  status_changes : Array[SupplyNode]
 }
 
 ///|
@@ -257,6 +262,28 @@ pub fn compare_power(
   let newly_cycle_blocked = after.graph.blocked.filter(fn(p) {
     !before.graph.blocked.contains(p)
   })
+  let added_findings = after.findings.filter(fn(f) {
+    !before.findings.contains(f)
+  })
+  let resolved_findings = before.findings.filter(fn(f) {
+    !after.findings.contains(f)
+  })
+  let bpaths : Map[String, Bool] = Map([])
+  let apaths : Map[String, Bool] = Map([])
+  for n in before.nodes {
+    bpaths[n.path] = n.enabled
+  }
+  for n in after.nodes {
+    apaths[n.path] = n.enabled
+  }
+  let added_nodes = after.nodes.filter(fn(n) { !bpaths.contains(n.path) })
+  let removed_nodes = before.nodes.filter(fn(n) { !apaths.contains(n.path) })
+  let status_changes = after.nodes.filter(fn(n) {
+    match bpaths.get(n.path) {
+      Some(enabled) => enabled != n.enabled
+      None => false
+    }
+  })
   added_edges.sort_by(compare_edges)
   removed_edges.sort_by(compare_edges)
   {
@@ -266,5 +293,10 @@ pub fn compare_power(
     recovered_impacts,
     newly_cyclic_nodes,
     newly_cycle_blocked,
+    added_findings,
+    resolved_findings,
+    added_nodes,
+    removed_nodes,
+    status_changes,
   }
 }
