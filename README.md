@@ -3,9 +3,10 @@
 DTPowerLint 用 MoonBit 对 Linux DeviceTree 的供电依赖做静态检查。它使用现有 MoonFDT DTB 编解码库，而不是重新编写 DTB 解析器。所有项目输入示例均为人工合成。
 
 ## 快速运行
-先按 [MoonBit 官方安装教程](https://docs.moonbitlang.com/en/latest/tutorial/tour.html) 配置 MoonBit CLI；需要 Node.js 运行 JS CLI。依赖版本已固定，执行：
+先按 [MoonBit 官方安装教程](https://docs.moonbitlang.com/en/latest/tutorial/tour.html) 配置 MoonBit CLI；需要 Node.js 运行 JS CLI。依赖版本已固定。首次在空白环境中执行时，需要联网初始化 Mooncakes 依赖索引：
 
 ```sh
+moon update
 moon check --deny-warn
 moon test --target js --deny-warn
 moon build --target js --deny-warn
@@ -64,7 +65,7 @@ DISABLED-UPSTREAM /example-load
     moon run cmd/main -- --diff fixtures/healthy-source.dtb fixtures/disabled-source.dtb
     bash scripts/verify.sh
 
-详细机器报告字段及退出码见 [CLI contract](docs/cli-contract.md)。本地验证使用 MoonBit CLI 0.1.20261218、moonc 1.0.0-rc3+59b6157b9；GitHub Actions 配置安装对应 SDK 并执行验证，尚未在 GitHub 远程 runner 上实跑。源码仓库中不包含 SDK、缓存、凭据或企业数据。
+详细机器报告字段及退出码见 [CLI contract](docs/cli-contract.md)。本地验证使用 MoonBit CLI 0.1.20261218、moonc 1.0.0-rc3+59b6157b9；GitHub Actions 配置安装对应 SDK 并执行验证。首次远程运行退出码 255；在空白本地 HOME 中复现了缺少 Mooncakes 依赖索引的问题，`scripts/verify.sh` 现在先执行 `moon update`。修订后的远程验证仍待运行。源码仓库中不包含 SDK、缓存、凭据或企业数据。
 
 ## API
 - `analyze(nodes, edges)`: 纯图分析，输入可独立于 DTB。

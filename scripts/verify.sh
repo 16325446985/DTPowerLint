@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 moon version
+# A fresh runner has no Mooncakes registry index. Bootstrap before resolving deps.
+moon update
 moon fmt --check
 moon check --deny-warn
 moon test --target js --deny-warn
