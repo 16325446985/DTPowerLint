@@ -15,6 +15,72 @@ pub(all) struct DeviceReport {
 }
 
 ///|
+/// Decode property payloads without discarding unrelated diagnostics.
+fn safe_strings(raw : Bytes) -> Array[String]? {
+  Some(@fdt.string_list(raw)) catch {
+    _ => None
+  }
+}
+
+///|
+fn inspect_status(
+  raw : Bytes,
+  path : String,
+  findings : Array[Finding],
+) -> Bool {
+  match safe_strings(raw) {
+    Some([s]) =>
+      if s == "okay" || s == "ok" {
+        true
+      } else {
+        if !(s == "disabled" ||
+          s == "reserved" ||
+          s == "fail" ||
+          s.has_prefix("fail-")) {
+          findings.push({ path, property: "status", code: "unknown-status", })
+        }
+        false
+      }
+    _ => {
+      findings.push({ path, property: "status", code: "malformed-status", })
+      false
+    }
+  }
+}
+
+///|
+fn voltage_cell(
+  n : @fdt.Node,
+  path : String,
+  prop : String,
+  findings : Array[Finding],
+) -> UInt32? {
+  match n.property(prop) {
+    None => None
+    Some(raw) =>
+      if raw.length() != 4 {
+        findings.push({
+          path,
+          property: prop,
+          code: "invalid-voltage-cell-count",
+        })
+        None
+      } else {
+        Some(@fdt.cells(raw)[0]) catch {
+          _ => {
+            findings.push({
+              path,
+              property: prop,
+              code: "invalid-voltage-cell",
+            })
+            None
+          }
+        }
+      }
+  }
+}
+
+///|
 fn walk(
   n : @fdt.Node,
   path : String,
@@ -26,13 +92,8 @@ fn walk(
   let enabled = match n.property("status") {
     None => parent_enabled
     Some(raw) => {
-      let s = @fdt.string_list(raw)
-      if s.length() != 1 {
-        findings.push({ path, property: "status", code: "malformed-status", })
-        false
-      } else {
-        parent_enabled && (s[0] == "okay" || s[0] == "ok")
-      }
+      let local_enabled = inspect_status(raw, path, findings)
+      parent_enabled && local_enabled
     }
   }
   known[path] = enabled
@@ -45,31 +106,33 @@ fn walk(
     }
   }
   match n.property("compatible") {
-    Some(raw) => {
-      let c = @fdt.string_list(raw)
-      if c.contains("regulator-fixed") ||
-        c.contains("regulator-fixed-clock") ||
-        c.contains("regulator-fixed-domain") {
-        match
-          (
-            n.property("regulator-min-microvolt"),
-            n.property("regulator-max-microvolt"),
-          ) {
-          (Some(min), Some(max)) => {
-            let vmin = @fdt.cells(min)
-            let vmax = @fdt.cells(max)
-            if vmin.length() != 1 || vmax.length() != 1 || vmin[0] != vmax[0] {
-              findings.push({
-                path,
-                property: "regulator-min-microvolt",
-                code: "fixed-voltage-mismatch",
-              })
+    Some(raw) =>
+      match safe_strings(raw) {
+        None =>
+          findings.push({
+            path,
+            property: "compatible",
+            code: "malformed-compatible",
+          })
+        Some(c) =>
+          if c.contains("regulator-fixed") ||
+            c.contains("regulator-fixed-clock") ||
+            c.contains("regulator-fixed-domain") {
+            let min = voltage_cell(n, path, "regulator-min-microvolt", findings)
+            let max = voltage_cell(n, path, "regulator-max-microvolt", findings)
+            match (min, max) {
+              (Some(vmin), Some(vmax)) =>
+                if vmin != vmax {
+                  findings.push({
+                    path,
+                    property: "regulator-min-microvolt",
+                    code: "fixed-voltage-mismatch",
+                  })
+                }
+              _ => ()
             }
           }
-          _ => ()
-        }
       }
-    }
     None => ()
   }
   for name in n.child_names() {

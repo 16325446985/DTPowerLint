@@ -93,3 +93,36 @@ test "declaration order does not change report" {
   b.root().add(src)
   assert_eq(@dtpowerlint.analyze_tree(a), @dtpowerlint.analyze_tree(b))
 }
+
+///|
+test "malformed local properties preserve other diagnostics" {
+  let t = @fdt.Tree::new()
+  let n = @fdt.Node::new("bad")
+  n.set("status", b"okay") // missing terminating NUL
+  n.set("compatible", b"regulator-fixed\x00")
+  n.set("regulator-min-microvolt", b"\x00")
+  n.set("regulator-max-microvolt", b"\x00\x00\x00\x01")
+  n.set("phandle", b"\x00\x00\x00\x01")
+  t.root().add(n)
+  let load = @fdt.Node::new("load")
+  load.set("vdd-supply", b"\x00\x00\x00\x01")
+  load.set("bad-supply", b"\x00\x00\x00\xff")
+  t.root().add(load)
+  let r = @dtpowerlint.analyze_tree(t)
+  assert_eq(r.findings.length(), 3)
+  assert_true(
+    r.findings.contains({
+      path: "/bad",
+      property: "status",
+      code: "malformed-status",
+    }),
+  )
+  assert_true(
+    r.findings.contains({
+      path: "/bad",
+      property: "regulator-min-microvolt",
+      code: "invalid-voltage-cell-count",
+    }),
+  )
+  assert_eq(r.graph.disabled_impact, ["/load"])
+}
