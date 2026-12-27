@@ -6,17 +6,29 @@ type InputResult
 extern "js" fn load_input(filename : String) -> InputResult =
   #| (filename) => {
   #|   const fs = require("node:fs");
+  #|   let fd;
+  #|   const limit = 16 * 1024 * 1024;
+  #|   const fail = message => [message, new Uint8Array()];
   #|   try {
-  #|     const stat = fs.statSync(filename);
-  #|     if (!stat.isFile() || stat.size > 16 * 1024 * 1024) {
-  #|        return ["expected regular DTB file (max 16 MiB)", new Uint8Array()];
+  #|     fd = fs.openSync(filename, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+  #|     const initial = fs.fstatSync(fd);
+  #|     if (!initial.isFile() || initial.size > limit) {
+  #|       return fail("expected regular DTB file (max 16 MiB)");
   #|     }
-  #|     const bytes = fs.readFileSync(filename);
-  #|     if (bytes.length > 16 * 1024 * 1024) {
-  #|        return ["input size changed", new Uint8Array()];
+  #|     const buffer = Buffer.alloc(initial.size);
+  #|     let used = 0;
+  #|     while (used < initial.size) {
+  #|       const n = fs.readSync(fd, buffer, used, initial.size-used, used);
+  #|       if (n === 0) return fail("input changed (short read)");
+  #|       used += n;
   #|     }
-  #|     return ["", bytes];
-  #|   } catch(e) { return [String(e.message), new Uint8Array()]; }
+  #|     const final = fs.fstatSync(fd);
+  #|     if (final.size !== initial.size || final.mtimeMs !== initial.mtimeMs) {
+  #|       return fail("input changed while reading");
+  #|     }
+  #|     return ["", buffer];
+  #|   } catch(e) { return fail(String(e.message)); }
+  #|   finally { if (fd !== undefined) { fs.closeSync(fd); } }
   #| }
 
 ///|
@@ -54,6 +66,15 @@ fn read_report(filename : String) -> @dtpowerlint.DeviceReport? {
 ///|
 fn main {
   let args = @env.args()
+  if args.length() == 3 && (args[2] == "--help" || args[2] == "-h") {
+    println(
+      "Usage: dtpowerlint [--json|--dot] INPUT.dtb | --diff BEFORE.dtb AFTER.dtb",
+    )
+    println(
+      "Exit: 0 no covered issue/new regression; 1 issue/regression; 2 error.",
+    )
+    return
+  }
   if args.length() == 5 && args[2] == "--diff" {
     match (read_report(args[3]), read_report(args[4])) {
       (Some(before), Some(after)) => {
@@ -69,7 +90,8 @@ fn main {
   }
   let json = args.length() == 4 && args[2] == "--json"
   let dot = args.length() == 4 && args[2] == "--dot"
-  if args.length() != 3 && !json && !dot {
+  if (args.length() != 3 && !json && !dot) ||
+    (args.length() == 3 && args[2].has_prefix("--")) {
     print_error(
       "Usage: dtpowerlint [--json|--dot] INPUT.dtb | --diff BEFORE.dtb AFTER.dtb",
     )
